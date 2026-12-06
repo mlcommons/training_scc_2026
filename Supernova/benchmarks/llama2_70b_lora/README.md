@@ -42,7 +42,7 @@ Set on all 16 GPUs for every run:
 
 | setting | value | command |
 |---|---|---|
-| power limit (TDP) | 450 W | `nvidia-smi -pl 450` |
+| power limit (TDP) | 445 W (450 W for the first run, seed 12552) | `nvidia-smi -pl 445` |
 | vboost | 2 | `nvidia-smi boost-slider --vboost 2` |
 | SM clock lock | 1200 MHz | `nvidia-smi -lgc 1200` |
 

@@ -27,7 +27,7 @@ The recipe uses these values. The last column gives the value that the code uses
 | Variable | This recipe | Code default |
 |---|---|---|
 | TP, CP | 1, 2 | 1, 1 |
-| MBS, MINIBS | 1, 2 | 1, 1 |
+| MBS, MINIBS | 1, 1 | 1, 1 |
 | NVTE_FAV3_FP8_BWD | 1 | 0 |
 | NVTE_FAV3_FP8_FWD | 1 | 0 |
 | NVTE_FP8_DPA_BWD | 1 | 1 |
@@ -46,7 +46,7 @@ The recipe uses these values. The last column gives the value that the code uses
 | LORA_LOCAL | 1, no effect at TP1 | 0 |
 | MCORE_CUDA_GRAPH, CUDA_GRAPH_SCOPE | 1, full_iteration | 0, full_iteration |
 | LORA_EVAL_MERGE | 1 | 0 |
-| VAL_MBS, VAL_GBS | 2, 8 | 1, computed from VAL_MBS |
+| VAL_MBS, VAL_GBS | 1, 8 | 1, computed from VAL_MBS |
 | EVAL_PAD_MICROBATCH | 1 | 0 |
 | FP8, LOAD_CKPT | True, True | True, False |
 | FP8_TRANSIENT_TRANSPOSE | 1 | 0 |
@@ -54,7 +54,7 @@ The recipe uses these values. The last column gives the value that the code uses
 | LOAD_GROUP_LAYERS | 4 | 20 |
 | LOAD_STREAM, PARALLEL_LOAD, LOAD_THREADS | 1, True, half the CPU count of the node | 1, False, half the CPU count of the node |
 | FP8_AMAX_HISTORY, FP8_AMAX_ALGO, FP8_REDUCE_AMAX | 4, max, True | 128, most_recent, False |
-| GPU power limit | 450 W | board maximum |
+| GPU power limit | 445 W | board maximum |
 | SM clock pin (LGC) | 1200 MHz | unset, driver-controlled |
 | vboost | 2 | 0 |
 | MAX_STEPS, WARMUP_STEPS, LR_DECAY_STEPS | 800, 32 (16 GPUs; 0 at 8 GPUs), 800 | 800, 0, 800 |
@@ -640,7 +640,7 @@ pin, 1250 first, both on the 450 W split calibrated with the pin at 1250
 | 1250 | 450 W | 1.8849 | 1.8798 | 17.5 | 93.2 |
 | **1200** | 450 W | **1.8806** | 1.8803 | 17.5 | 93.3 |
 
-The difference (0.2 % median, 0.03 % mean) is inside the run spread. The submission uses 1200 MHz at 450 W.
+The difference (0.2 % median, 0.03 % mean) is inside the run spread. The submission uses 1200 MHz; its power limit is 445 W for nine runs and 450 W for the first (section 10).
 
 ### Uneven context parallel shards
 
@@ -1020,20 +1020,22 @@ These changes keep the benchmark correct and easy to operate. Their effect on th
 - **Process control.** The process group closes with abort at the end, and the process exits with the return code of the run. The rank variables also accept RANK and LOCAL_RANK. [Code](../patches/01-llama2_70b_lora-nemo.patch#L8326)
 ## 10. RCP
 
-The runs in this section use global batch 12 on 12 H200 GPUs at a power limit of 700 W, on three nodes with four GPUs each. The layout is tensor parallel 1, context parallel 4 and data parallel 3, and the values of the Run settings table apply with the learning rate schedule of global batch 12, which has a learning rate of 5e-4, a warmup of 40 steps and a cosine decay over 533 steps.
+The submitted runs use the production recipe of the Run settings table: global batch 8, tensor parallel 1, context parallel 2 and data parallel 8, on the 16 H200 NVL GPUs of two nodes. Seed 12552 ran first at a power limit of 450 W; the limit moved to 445 W after it, and the other nine runs use 445 W. All runs use vboost 2 and the SM clock pin of 1200 MHz. The TTT is `run_stop` minus `run_start`, unscaled, and the step and eval times are the medians of the MLLOG records of each run.
 
-| Seed | Samples | TTT in s | Median step in s |
-|---|---|---|---|
-| 12552 | 3456 | 942 | 2.807 |
-| 12553 | 3456 | 940 | 2.792 |
-| 12554 | 3456 | 945 | 2.810 |
-| 12555 | 3840 | 1057 | 2.795 |
-| 12556 | 3456 | 944 | 2.813 |
-| 12557 | 3840 | 1055 | 2.799 |
-| 12558 | 3840 | 1055 | 2.815 |
-| 12559 | 3456 | 942 | 2.792 |
-| 12560 | 3456 | 943 | 2.814 |
-| 12561 | 3840 | 1049 | 2.796 |
+| Result | Seed | Power | Samples | TTT in s | Samples/s | Step in s | Evals | Eval in s | Eval seq/s | Eval time in s |
+|---|---|---|---|---|---|---|---|---|---|---|
+| result_0 | 12553 | 445 W | 3072 | 866.7 | 3.54 | 2.039 | 5 | 18.25 | 9.48 | 91.2 |
+| result_1 | 12554 | 445 W | 3456 | 982.4 | 3.52 | 2.035 | 6 | 18.38 | 9.41 | 110.3 |
+| result_2 | 12555 | 445 W | 3456 | 983.8 | 3.51 | 2.040 | 6 | 18.27 | 9.47 | 109.6 |
+| result_3 | 12556 | 445 W | 3072 | 867.5 | 3.54 | 2.040 | 5 | 18.25 | 9.48 | 91.2 |
+| result_4 | 12557 | 445 W | 3456 | 985.5 | 3.51 | 2.044 | 6 | 18.29 | 9.46 | 109.8 |
+| result_5 | 12558 | 445 W | 3072 | 870.1 | 3.53 | 2.046 | 5 | 18.32 | 9.44 | 91.5 |
+| result_6 | 12559 | 445 W | 3072 | 870.7 | 3.53 | 2.049 | 5 | 18.33 | 9.44 | 91.6 |
+| result_7 | 12560 | 445 W | 3072 | 870.6 | 3.53 | 2.047 | 5 | 18.34 | 9.43 | 91.7 |
+| result_8 | 12561 | 445 W | 3072 | 870.8 | 3.53 | 2.047 | 5 | 18.37 | 9.42 | 91.9 |
+| result_9 | 12552 | 450 W | 3072 | 858.8 | 3.58 | 2.016 | 5 | 18.05 | 9.59 | 90.8 |
+
+Seven runs reach the target at 3072 samples and three at 3456. The olympic mean of the middle eight runs is 897.8 s at 3168 samples to converge. The RCP checker passes the set: the mean sits below the reference mean of 3178.7 samples and inside the max speedup, so the score is normalized by 3178.7 / 3168 = 1.0034, which gives a scaled TTT of 900.9 s.
 
 ## Environment variables
 
